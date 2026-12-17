@@ -1,0 +1,10 @@
+{
+  "appId": "com.xalert.notifier",
+  "appName": "X Project Alert",
+  "webDir": "www",
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}
