@@ -1,6 +1,10 @@
 node_modules/
-server/data.json
+service-account*.json
+serviceAccountKey.json
 server/serviceAccountKey.json
+server/data.json
+.env
+.netlify/
 app/android/
 app/ios/
 *.apk
