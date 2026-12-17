@@ -1,0 +1,14 @@
+{
+  "name": "x-project-alert",
+  "version": "1.0.0",
+  "description": "Free X (Twitter) Project Alert system on Netlify Functions + Firestore",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "firebase-admin": "^12.1.0",
+    "serverless-http": "^3.2.0"
+  }
+}
