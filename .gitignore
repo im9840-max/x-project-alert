@@ -1,0 +1,7 @@
+node_modules/
+server/data.json
+server/serviceAccountKey.json
+app/android/
+app/ios/
+*.apk
+.DS_Store
