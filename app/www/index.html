@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>X Project Alert</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --card-border: #222d3f;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warning: #f59e0b;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      padding-top: max(16px, env(safe-area-inset-top));
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .badge {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: var(--muted);
+      border: 1px solid var(--card-border);
+    }
+    .badge.ok {
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--success);
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+    .badge.err {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 4px;
+    }
+    input {
+      width: 100%;
+      background: #0b111b;
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      outline: none;
+      direction: ltr;
+      text-align: left;
+    }
+    input:focus {
+      border-color: var(--accent);
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .row > input {
+      flex: 1;
+    }
+    button {
+      background: var(--accent);
+      color: #04101c;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    button:hover {
+      background: var(--accent-hover);
+    }
+    button.secondary {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+    }
+    button.danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+    .handles-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .handle-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      direction: ltr;
+    }
+    .handle-chip button {
+      background: transparent;
+      color: var(--danger);
+      padding: 0 4px;
+      font-size: 1rem;
+      line-height: 1;
+    }
+    .alerts-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .alert-item {
+      background: #0e1522;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .alert-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .alert-author {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .alert-name {
+      font-weight: 700;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .alert-handle {
+      color: var(--accent);
+      font-size: 0.82rem;
+      direction: ltr;
+    }
+    .alert-time {
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+    .alert-text {
+      font-size: 0.9rem;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .alert-link {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      text-decoration: none;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .empty {
+      color: var(--muted);
+      font-size: 0.88rem;
+      text-align: center;
+      padding: 12px 0;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      z-index: 999;
+      display: none;
+      max-width: 90%;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>⚡ X Project Alert</h1>
+      <span id="connStatus" class="badge">در انتظار اتصال</span>
+    </header>
+
+    <!-- Server Configuration -->
+    <section class="card">
+      <div class="card-header">
+        <span class="card-title">تنظیمات سرور</span>
+        <button class="secondary" onclick="sendTestNotification()">ارسال اعلان تست</button>
+      </div>
+      <div>
+        <label for="serverUrl">آدرس سرور Render</label>
+        <input id="serverUrl" type="url" placeholder="https://your-app.onrender.com" />
+      </div>
+      <div>
+        <label for="apiSecret">کلید امنیتی (API_SECRET)</label>
+        <input id="apiSecret" type="password" placeholder="API_SECRET" />
+      </div>
+      <div class="row">
+        <button style="flex:1" onclick="saveConfigAndConnect()">ذخیره و اتصال</button>
+      </div>
+    </section>
+
+    <!-- Tracked X Projects -->
+    <section class="card">
+      <div class="card-header">
+        <span class="card-title">پروژههای تحت نظر</span>
+      </div>
+      <div class="row">
+        <input id="handleInput" type="text" placeholder="@handle یا لینک توییت/پروفایل X" />
+        <button onclick="addHandle()">افزودن</button>
+      </div>
+      <div id="handlesList" class="handles-list">
+        <div class="empty">هنوز پروژهای اضافه نشده است.</div>
+      </div>
+    </section>
+
+    <!-- Recent Project Tweets -->
+    <section class="card">
+      <div class="card-header">
+        <span class="card-title">توییتهای جدید پروژهها</span>
+        <div class="row">
+          <button class="secondary" onclick="fetchAlerts()">بروزرسانی</button>
+          <button class="danger" onclick="clearAlerts()">پاک کردن</button>
+        </div>
+      </div>
+      <div id="alertsList" class="alerts-list">
+        <div class="empty">توییتی ثبت نشده است.</div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STORAGE_URL = 'xalert_server_url';
+    const STORAGE_SECRET = 'xalert_api_secret';
+    let currentFcmToken = localStorage.getItem('xalert_fcm_token') || '';
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3500);
+    }
+
+    function getConfig() {
+      const url = (document.getElementById('serverUrl').value || '').trim().replace(/\/+$/, '');
+      const secret = (document.getElementById('apiSecret').value || '').trim();
+      return { url, secret };
+    }
+
+    function setConnBadge(ok, text) {
+      const badge = document.getElementById('connStatus');
+      badge.textContent = text;
+      badge.className = 'badge ' + (ok === true ? 'ok' : ok === false ? 'err' : '');
+    }
+
+    async function apiFetch(path, options = {}) {
+      const { url, secret } = getConfig();
+      if (!url) throw new Error('آدرس سرور وارد نشده است');
+      const headers = {
+        'Content-Type': 'application/json',
+        ...(secret ? { 'x-api-key': secret } : {}),
+        ...(options.headers || {}),
+      };
+      const res = await fetch(`${url}${path}`, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `خطای سرور (${res.status})`);
+      }
+      return data;
+    }
+
+    async function registerFcmToken(token) {
+      if (!token) return;
+      currentFcmToken = token;
+      localStorage.setItem('xalert_fcm_token', token);
+      try {
+        await apiFetch('/register-token', {
+          method: 'POST',
+          body: JSON.stringify({ token }),
+        });
+      } catch (e) {
+        console.warn('Token register deferred:', e.message);
+      }
+    }
+
+    async function initPushNotifications() {
+      const PushNotifications = window.Capacitor?.Plugins?.PushNotifications;
+      if (!PushNotifications) return;
+
+      try {
+        await PushNotifications.createChannel({
+          id: 'x_alerts',
+          name: 'X Project Alerts',
+          description: 'هشدار توییتهای جدید پروژهها',
+          importance: 5,
+          visibility: 1,
+          vibration: true,
+        });
+      } catch (e) {
+        console.warn('Channel creation warning:', e);
+      }
+
+      PushNotifications.addListener('registration', (token) => {
+        registerFcmToken(token.value);
+      });
+
+      PushNotifications.addListener('registrationError', (err) => {
+        showToast('خطا در ثبت پوش نوتیفیکیشن: ' + JSON.stringify(err));
+      });
+
+      PushNotifications.addListener('pushNotificationReceived', () => {
+        fetchAlerts();
+      });
+
+      PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
+        const tweetUrl = action.notification?.data?.url;
+        if (tweetUrl) {
+          window.open(tweetUrl, '_system') || window.open(tweetUrl, '_blank');
+        }
+      });
+
+      const perm = await PushNotifications.requestPermissions();
+      if (perm.receive === 'granted') {
+        await PushNotifications.register();
+      } else {
+        showToast('دسترسی اعلان (Notification) داده نشد.');
+      }
+    }
+
+    async function saveConfigAndConnect() {
+      const { url, secret } = getConfig();
+      if (!url) {
+        showToast('لطفا آدرس سرور Render را وارد کنید.');
+        return;
+      }
+      localStorage.setItem(STORAGE_URL, url);
+      localStorage.setItem(STORAGE_SECRET, secret);
+      await connectAndRefresh();
+    }
+
+    async function connectAndRefresh() {
+      const { url } = getConfig();
+      if (!url) return;
+      try {
+        const healthRes = await fetch(`${url}/health`);
+        if (!healthRes.ok) throw new Error('سرور در دسترس نیست');
+        setConnBadge(true, 'متصل');
+        if (currentFcmToken) {
+          await registerFcmToken(currentFcmToken);
+        }
+        await Promise.all([fetchHandles(), fetchAlerts()]);
+        showToast('اتصال با موفقیت برقرار شد.');
+      } catch (err) {
+        setConnBadge(false, 'قطع');
+        showToast(err.message);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function fetchHandles() {
+      const data = await apiFetch('/handles');
+      const list = document.getElementById('handlesList');
+      if (!data.handles || data.handles.length === 0) {
+        list.innerHTML = '<div class="empty">هنوز پروژهای اضافه نشده است.</div>';
+        return;
+      }
+      list.innerHTML = data.handles
+        .map(
+          (h) => `
+          <div class="handle-chip">
+            <span>@${escapeHtml(h)}</span>
+            <button title="حذف" onclick="removeHandle('${escapeHtml(h)}')">×</button>
+          </div>`
+        )
+        .join('');
+    }
+
+    async function addHandle() {
+      const input = document.getElementById('handleInput');
+      const handle = input.value.trim();
+      if (!handle) return;
+      try {
+        await apiFetch('/handles', {
+          method: 'POST',
+          body: JSON.stringify({ handle }),
+        });
+        input.value = '';
+        await fetchHandles();
+        setTimeout(fetchAlerts, 2000);
+        showToast('پروژه اضافه شد.');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function removeHandle(handle) {
+      try {
+        await apiFetch(`/handles/${encodeURIComponent(handle)}`, { method: 'DELETE' });
+        await fetchHandles();
+        showToast(`@${handle} حذف شد.`);
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function fetchAlerts() {
+      try {
+        const data = await apiFetch('/alerts');
+        const list = document.getElementById('alertsList');
+        if (!data.alerts || data.alerts.length === 0) {
+          list.innerHTML = '<div class="empty">توییتی ثبت نشده است.</div>';
+          return;
+        }
+        list.innerHTML = data.alerts
+          .map((a) => {
+            const dateStr = a.timestamp
+              ? new Date(a.timestamp).toLocaleString('fa-IR', {
+                  month: 'short',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
+              : '';
+            return `
+              <div class="alert-item">
+                <div class="alert-meta">
+                  <div class="alert-author">
+                    <span class="alert-name">${escapeHtml(a.name)}</span>
+                    <span class="alert-handle">@${escapeHtml(a.handle)}</span>
+                  </div>
+                  <span class="alert-time">${escapeHtml(dateStr)}</span>
+                </div>
+                <div class="alert-text">${escapeHtml(a.text)}</div>
+                <a class="alert-link" href="${escapeHtml(a.url)}" target="_blank" rel="noopener noreferrer">
+                  مشاهده توییت در X ↗
+                </a>
+              </div>`;
+          })
+          .join('');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function clearAlerts() {
+      try {
+        await apiFetch('/alerts', { method: 'DELETE' });
+        await fetchAlerts();
+        showToast('تاریخچه پاک شد.');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function sendTestNotification() {
+      try {
+        const res = await apiFetch('/test-notification', { method: 'POST' });
+        await fetchAlerts();
+        showToast(`تست ارسال شد (موفق: ${res.sent || 0}، ناموفق: ${res.failed || 0})`);
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedUrl = localStorage.getItem(STORAGE_URL) || '';
+      const savedSecret = localStorage.getItem(STORAGE_SECRET) || '';
+      document.getElementById('serverUrl').value = savedUrl;
+      document.getElementById('apiSecret').value = savedSecret;
+      initPushNotifications();
+      if (savedUrl) {
+        connectAndRefresh();
+      }
+    });
+  </script>
+</body>
+</html>
