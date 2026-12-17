@@ -1,0 +1,16 @@
+{
+  "name": "x-project-alert-app",
+  "version": "1.0.0",
+  "description": "Capacitor Android app for X Project Alert",
+  "scripts": {
+    "build": "echo 'Static webDir ready'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/push-notifications": "^6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}
