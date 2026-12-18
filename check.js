@@ -1,0 +1,238 @@
+const admin = require('firebase-admin');
+
+if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
+  console.error('Missing FIREBASE_SERVICE_ACCOUNT environment variable.');
+  process.exit(1);
+}
+
+if (!admin.apps.length) {
+  const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+  admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount),
+  });
+}
+
+const db = admin.firestore();
+const STATE_DOC = db.collection('config').doc('state');
+const ALERTS_DOC = db.collection('config').doc('alerts');
+const MAX_ALERTS = 50;
+const MAX_SEEN_PER_HANDLE = 100;
+
+async function fetchHandleTweets(handle) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+
+  try {
+    const endpoint = `https://syndication.twitter.com/srv/timeline-profile/screen-name/${encodeURIComponent(handle)}`;
+    const res = await fetch(endpoint, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      },
+    });
+
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} for @${handle}`);
+    }
+
+    const html = await res.text();
+    const match = html.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/);
+    if (!match || !match[1]) {
+      throw new Error(`Could not parse __NEXT_DATA__ for @${handle}`);
+    }
+
+    const nextData = JSON.parse(match[1]);
+    const entries = nextData?.props?.pageProps?.timeline?.entries || [];
+    const tweets = [];
+
+    for (const entry of entries) {
+      if (entry.type !== 'tweet') continue;
+      const t = entry.content?.tweet;
+      if (!t) continue;
+      const id = t.id_str || String(t.id || '');
+      if (!id) continue;
+
+      const screenName = t.user?.screen_name || handle;
+      const name = t.user?.name || handle;
+      const text = t.full_text || t.text || '';
+      const url = `https://x.com/${screenName}/status/${id}`;
+      const timestamp = t.created_at ? new Date(t.created_at).toISOString() : new Date().toISOString();
+
+      tweets.push({ id, name, handle: screenName, text, url, timestamp });
+    }
+
+    return tweets;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function sendPushNotification(tokens, { title, body, url, handle, name, id }) {
+  if (!tokens || tokens.length === 0) {
+    return { sent: 0, failed: 0, invalidTokens: [] };
+  }
+
+  const message = {
+    tokens,
+    notification: { title, body },
+    data: {
+      url: url || 'https://x.com',
+      handle: handle || '',
+      name: name || '',
+      id: id || '',
+    },
+    android: {
+      priority: 'high',
+      notification: {
+        icon: 'ic_stat_notify',
+        channelId: 'x_alerts',
+      },
+    },
+  };
+
+  try {
+    const response = await admin.messaging().sendEachForMulticast(message);
+    const invalidTokens = [];
+    response.responses.forEach((resp, idx) => {
+      if (!resp.success && resp.error) {
+        const code = resp.error.code;
+        if (
+          code === 'messaging/registration-token-not-registered' ||
+          code === 'messaging/invalid-registration-token'
+        ) {
+          invalidTokens.push(tokens[idx]);
+        }
+      }
+    });
+    return {
+      sent: response.successCount,
+      failed: response.failureCount,
+      invalidTokens,
+    };
+  } catch (err) {
+    console.error('FCM error:', err.message);
+    return { sent: 0, failed: tokens.length, invalidTokens: [] };
+  }
+}
+
+async function run() {
+  const stateSnap = await STATE_DOC.get();
+  const rawState = stateSnap.exists ? stateSnap.data() : {};
+  const state = {
+    handles: Array.isArray(rawState.handles) ? rawState.handles : [],
+    tokens: Array.isArray(rawState.tokens) ? rawState.tokens : [],
+    seenTweetIds: rawState.seenTweetIds && typeof rawState.seenTweetIds === 'object' ? rawState.seenTweetIds : {},
+  };
+
+  let stateChanged = false;
+  let alertsChanged = false;
+
+  const alertsSnap = await ALERTS_DOC.get();
+  const rawAlerts = alertsSnap.exists ? alertsSnap.data() : {};
+  const alerts = Array.isArray(rawAlerts.items) ? rawAlerts.items : [];
+  const invalidTokensSet = new Set();
+
+  if (process.env.TEST_NOTIFICATION === 'true') {
+    const testAlert = {
+      id: `test-${Date.now()}`,
+      name: 'X Project Alert (Test)',
+      handle: 'xprojectalert',
+      text: 'این یک اعلان آزمایشی از GitHub Actions است!',
+      url: 'https://x.com',
+      timestamp: new Date().toISOString(),
+    };
+    alerts.unshift(testAlert);
+    alertsChanged = true;
+
+    const pushRes = await sendPushNotification(state.tokens, {
+      title: `🚨 ${testAlert.name} (@${testAlert.handle})`,
+      body: `${testAlert.text}\n${testAlert.url}`,
+      url: testAlert.url,
+      handle: testAlert.handle,
+      name: testAlert.name,
+      id: testAlert.id,
+    });
+    console.log('Test notification sent:', pushRes);
+    for (const bad of pushRes.invalidTokens) invalidTokensSet.add(bad);
+  }
+
+  if (state.handles.length > 0) {
+    const results = await Promise.allSettled(
+      state.handles.map(async (handle) => {
+        try {
+          const tweets = await fetchHandleTweets(handle);
+          return { handle, tweets };
+        } catch (err) {
+          console.error(`Failed checking @${handle}:`, err.message);
+          return { handle, tweets: null };
+        }
+      })
+    );
+
+    for (const r of results) {
+      if (r.status !== 'fulfilled' || !r.value.tweets) continue;
+      const { handle, tweets } = r.value;
+      if (tweets.length === 0) continue;
+
+      const existingSeen = state.seenTweetIds[handle];
+      if (!Array.isArray(existingSeen)) {
+        // First check for this handle: seed seenTweetIds without spamming old tweets
+        state.seenTweetIds[handle] = tweets.map((t) => t.id).slice(0, MAX_SEEN_PER_HANDLE);
+        stateChanged = true;
+        console.log(`Seeded @${handle} with ${state.seenTweetIds[handle].length} tweet IDs.`);
+        continue;
+      }
+
+      const unseen = tweets.filter((tw) => !existingSeen.includes(tw.id)).reverse();
+      if (unseen.length === 0) continue;
+
+      for (const tw of unseen) {
+        existingSeen.unshift(tw.id);
+        alerts.unshift(tw);
+        stateChanged = true;
+        alertsChanged = true;
+
+        const snippet = tw.text.length > 140 ? `${tw.text.slice(0, 137)}...` : tw.text;
+        const pushRes = await sendPushNotification(state.tokens, {
+          title: `🚨 ${tw.name} (@${tw.handle})`,
+          body: `${snippet}\n${tw.url}`,
+          url: tw.url,
+          handle: tw.handle,
+          name: tw.name,
+          id: tw.id,
+        });
+        console.log(`New tweet from @${handle} (${tw.id}):`, pushRes);
+        for (const bad of pushRes.invalidTokens) invalidTokensSet.add(bad);
+      }
+
+      state.seenTweetIds[handle] = existingSeen.slice(0, MAX_SEEN_PER_HANDLE);
+    }
+  } else {
+    console.log('No handles configured in config/state.');
+  }
+
+  if (invalidTokensSet.size > 0) {
+    state.tokens = state.tokens.filter((t) => !invalidTokensSet.has(t));
+    stateChanged = true;
+  }
+
+  if (stateChanged) {
+    await STATE_DOC.set(state, { merge: false });
+    console.log('Updated config/state in Firestore.');
+  }
+  if (alertsChanged) {
+    await ALERTS_DOC.set({ items: alerts.slice(0, MAX_ALERTS) }, { merge: false });
+    console.log('Updated config/alerts in Firestore.');
+  }
+}
+
+run()
+  .then(() => {
+    console.log('Check completed.');
+    process.exit(0);
+  })
+  .catch((err) => {
+    console.error('Fatal error:', err);
+    process.exit(1);
+  });
