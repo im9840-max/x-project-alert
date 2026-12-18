@@ -158,17 +158,27 @@ async function run() {
   }
 
   if (state.handles.length > 0) {
-    const results = await Promise.allSettled(
-      state.handles.map(async (handle) => {
-        try {
-          const tweets = await fetchHandleTweets(handle);
-          return { handle, tweets };
-        } catch (err) {
-          console.error(`Failed checking @${handle}:`, err.message);
-          return { handle, tweets: null };
-        }
-      })
-    );
+    const BATCH_SIZE = 10;
+    const results = [];
+
+    for (let i = 0; i < state.handles.length; i += BATCH_SIZE) {
+      const batch = state.handles.slice(i, i + BATCH_SIZE);
+      const batchResults = await Promise.allSettled(
+        batch.map(async (handle) => {
+          try {
+            const tweets = await fetchHandleTweets(handle);
+            return { handle, tweets };
+          } catch (err) {
+            console.error(`Failed checking @${handle}:`, err.message);
+            return { handle, tweets: null };
+          }
+        })
+      );
+      results.push(...batchResults);
+      if (i + BATCH_SIZE < state.handles.length) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
 
     for (const r of results) {
       if (r.status !== 'fulfilled' || !r.value.tweets) continue;
