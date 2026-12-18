@@ -603,10 +603,13 @@
         <div class="account-avatar">✓</div>
         <div style="min-width:0">
           <div class="account-email" id="signedInEmail"></div>
-          <div class="account-role" data-i18n="firestoreActive">متصل به Firebase Firestore</div>
+          <div class="account-role" id="pushStatusText">Firebase Firestore</div>
         </div>
       </div>
-      <button class="secondary" onclick="signOut()" data-i18n="signOut">خروج</button>
+      <div class="row">
+        <button class="secondary" onclick="retryPushRegistration()" id="pushRetryBtn" style="padding:7px 10px;font-size:0.74rem">🔔</button>
+        <button class="secondary" onclick="signOut()" data-i18n="signOut">خروج</button>
+      </div>
     </div>
 
     <!-- Login Card (shown only when signed out) -->
@@ -936,10 +939,13 @@
       return out;
     }
 
-    async function setDocData(docPath, obj) {
+    async function setDocData(docPath, obj, fieldPaths = null) {
       const fields = {};
       for (const k of Object.keys(obj)) fields[k] = toFirestoreValue(obj[k]);
-      return fsFetch(docPath, {
+      const query = Array.isArray(fieldPaths) && fieldPaths.length > 0
+        ? '?' + fieldPaths.map((f) => `updateMask.fieldPaths=${encodeURIComponent(f)}`).join('&')
+        : '';
+      return fsFetch(`${docPath}${query}`, {
         method: 'PATCH',
         body: JSON.stringify({ fields }),
       });
@@ -977,27 +983,47 @@
       }
     }
 
+    function updatePushStatusUI(ok, msg) {
+      const el = document.getElementById('pushStatusText');
+      if (!el) return;
+      el.textContent = msg;
+      el.style.color = ok ? '#34d399' : '#fb7185';
+    }
+
     async function registerFcmToken(token) {
-      if (!token || !idToken) return;
+      if (!token) return;
       currentFcmToken = token;
       localStorage.setItem('xalert_fcm_token', token);
+      if (!idToken) return;
       try {
         const state = await getDocData('/config/state');
         const tokens = Array.isArray(state.tokens) ? state.tokens : [];
         if (!tokens.includes(token)) {
           tokens.push(token);
-          await setDocData('/config/state', {
-            handles: Array.isArray(state.handles) ? state.handles : [],
-            tokens,
-            seenTweetIds: state.seenTweetIds || {},
-          });
+          await setDocData('/config/state', { tokens }, ['tokens']);
         }
-      } catch (e) {}
+        updatePushStatusUI(true, currentLang === 'fa' ? 'نوتیفیکیشن فعال ✓' : 'Push Active ✓');
+      } catch (e) {
+        updatePushStatusUI(false, 'Push Error: ' + e.message);
+        showToast('FCM Save Error: ' + e.message);
+      }
+    }
+
+    async function retryPushRegistration() {
+      if (currentFcmToken) {
+        await registerFcmToken(currentFcmToken);
+        showToast(currentLang === 'fa' ? 'توکن نوتیفیکیشن ثبت شد.' : 'Push token synced.');
+        return;
+      }
+      await initPushNotifications();
     }
 
     async function initPushNotifications() {
       const PushNotifications = window.Capacitor?.Plugins?.PushNotifications;
-      if (!PushNotifications) return;
+      if (!PushNotifications) {
+        updatePushStatusUI(false, 'Push plugin unavailable');
+        return;
+      }
 
       try {
         await PushNotifications.createChannel({
@@ -1014,6 +1040,11 @@
         registerFcmToken(token.value);
       });
 
+      PushNotifications.addListener('registrationError', (err) => {
+        updatePushStatusUI(false, 'FCM Reg Error');
+        showToast('FCM Reg Error: ' + JSON.stringify(err));
+      });
+
       PushNotifications.addListener('pushNotificationReceived', () => {
         fetchAlerts();
       });
@@ -1028,6 +1059,8 @@
       const perm = await PushNotifications.requestPermissions();
       if (perm.receive === 'granted') {
         await PushNotifications.register();
+      } else {
+        updatePushStatusUI(false, currentLang === 'fa' ? 'دسترسی اعلان رد شد' : 'Permission denied');
       }
     }
 
@@ -1075,11 +1108,7 @@
         const handles = Array.isArray(state.handles) ? state.handles : [];
         if (!handles.includes(handle)) {
           handles.push(handle);
-          await setDocData('/config/state', {
-            handles,
-            tokens: Array.isArray(state.tokens) ? state.tokens : [],
-            seenTweetIds: state.seenTweetIds || {},
-          });
+          await setDocData('/config/state', { handles }, ['handles']);
         }
         input.value = '';
         await fetchHandles();
@@ -1093,13 +1122,7 @@
       try {
         const state = await getDocData('/config/state');
         const handles = (Array.isArray(state.handles) ? state.handles : []).filter((h) => h !== handle);
-        const seenTweetIds = state.seenTweetIds || {};
-        delete seenTweetIds[handle];
-        await setDocData('/config/state', {
-          handles,
-          tokens: Array.isArray(state.tokens) ? state.tokens : [],
-          seenTweetIds,
-        });
+        await setDocData('/config/state', { handles }, ['handles']);
         await fetchHandles();
         showToast(t('removedMsg')(handle));
       } catch (err) {
