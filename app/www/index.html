@@ -274,6 +274,50 @@
       -webkit-text-fill-color: transparent;
     }
 
+    /* Segmented Tabs */
+    .tabs-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 5px;
+      backdrop-filter: blur(14px);
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(129, 140, 248, 0.2));
+      color: var(--text);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.12);
+    }
+
+    .tab-badge {
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--accent);
+      font-weight: 800;
+    }
+
     /* Inputs & Buttons */
     label {
       font-size: 0.76rem;
@@ -596,8 +640,20 @@
       </div>
     </div>
 
-    <!-- Tracked X Projects -->
-    <section class="card">
+    <!-- Separate Tabs: Feed vs Projects -->
+    <div class="tabs-bar">
+      <button class="tab-btn active" id="tabBtnFeed" onclick="switchTab('feed')">
+        <span data-i18n="tabFeed">فید توییتها</span>
+        <span class="tab-badge" id="tabBadgeAlerts">0</span>
+      </button>
+      <button class="tab-btn" id="tabBtnProjects" onclick="switchTab('projects')">
+        <span data-i18n="tabProjects">پروژهها</span>
+        <span class="tab-badge" id="tabBadgeHandles">0</span>
+      </button>
+    </div>
+
+    <!-- Tracked X Projects (Tab: projects) -->
+    <section id="projectsSection" class="card hidden">
       <div class="card-header">
         <div class="card-title-wrap">
           <span class="card-title" data-i18n="projectsTitle">پروژههای تحت نظر</span>
@@ -613,8 +669,8 @@
       </div>
     </section>
 
-    <!-- Recent Project Tweets -->
-    <section class="card">
+    <!-- Recent Project Tweets (Tab: feed) -->
+    <section id="feedSection" class="card">
       <div class="card-header">
         <div class="card-title-wrap">
           <span class="card-title" data-i18n="feedTitle">توییتهای جدید پروژهها</span>
@@ -653,6 +709,8 @@
         signInBtn: 'ورود و اتصال • Sign In',
         statProjects: 'پروژههای فعال',
         statAlerts: 'توییتهای ثبتشده',
+        tabFeed: 'فید توییتها',
+        tabProjects: 'پروژهها',
         projectsTitle: 'پروژههای تحت نظر',
         projectsSub: 'Tracked X Accounts',
         addBtn: 'افزودن',
@@ -684,6 +742,8 @@
         signInBtn: 'Sign In & Connect',
         statProjects: 'Tracked Projects',
         statAlerts: 'Saved Alerts',
+        tabFeed: 'Tweet Feed',
+        tabProjects: 'Projects',
         projectsTitle: 'Tracked X Accounts',
         projectsSub: 'Add @handle or x.com link',
         addBtn: 'Add',
@@ -733,6 +793,24 @@
       if (isConnected) {
         fetchHandles();
         fetchAlerts();
+      }
+    }
+
+    function switchTab(tab) {
+      const feedSec = document.getElementById('feedSection');
+      const projSec = document.getElementById('projectsSection');
+      const btnFeed = document.getElementById('tabBtnFeed');
+      const btnProj = document.getElementById('tabBtnProjects');
+      if (tab === 'projects') {
+        feedSec.classList.add('hidden');
+        projSec.classList.remove('hidden');
+        btnFeed.classList.remove('active');
+        btnProj.classList.add('active');
+      } else {
+        projSec.classList.add('hidden');
+        feedSec.classList.remove('hidden');
+        btnProj.classList.remove('active');
+        btnFeed.classList.add('active');
       }
     }
 
@@ -966,6 +1044,7 @@
         const state = await getDocData('/config/state');
         const handles = Array.isArray(state.handles) ? state.handles : [];
         document.getElementById('handlesCount').textContent = handles.length;
+        document.getElementById('tabBadgeHandles').textContent = handles.length;
         const list = document.getElementById('handlesList');
         if (handles.length === 0) {
           list.innerHTML = `<div class="empty" style="width:100%">${t('noProjects')}</div>`;
@@ -1033,6 +1112,7 @@
         const data = await getDocData('/config/alerts');
         const alerts = Array.isArray(data.items) ? data.items : [];
         document.getElementById('alertsCount').textContent = alerts.length;
+        document.getElementById('tabBadgeAlerts').textContent = alerts.length;
         const list = document.getElementById('alertsList');
         if (alerts.length === 0) {
           list.innerHTML = `<div class="empty">${t('noAlerts')}</div>`;
