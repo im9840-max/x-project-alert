@@ -6,110 +6,627 @@
   <title>X Project Alert</title>
   <style>
     :root {
-      --bg: #0b0f17;
-      --card: #131a26;
-      --card-border: #222d3f;
-      --text: #f1f5f9;
+      --bg: #050811;
+      --surface: rgba(16, 23, 38, 0.78);
+      --surface-solid: #101726;
+      --surface-2: rgba(255, 255, 255, 0.035);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(56, 189, 248, 0.35);
+      --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-hover: #0ea5e9;
-      --danger: #ef4444;
-      --success: #22c55e;
+      --accent-2: #818cf8;
+      --danger: #f43f5e;
+      --success: #10b981;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Tahoma, Arial, sans-serif;
-      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Vazirmatn", Tahoma, Arial, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 85% 8%, rgba(56, 189, 248, 0.14), transparent 42%),
+        radial-gradient(circle at 12% 88%, rgba(129, 140, 248, 0.12), transparent 45%);
+      background-attachment: fixed;
       color: var(--text);
       padding: 16px;
-      padding-top: max(16px, env(safe-area-inset-top));
-      padding-bottom: max(24px, env(safe-area-inset-bottom));
+      padding-top: max(18px, env(safe-area-inset-top));
+      padding-bottom: max(28px, env(safe-area-inset-bottom));
       line-height: 1.6;
+      min-height: 100vh;
     }
-    .container { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
-    header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid var(--card-border); }
-    header h1 { font-size: 1.25rem; font-weight: 700; }
-    .badge { font-size: 0.75rem; padding: 4px 10px; border-radius: 999px; background: #1e293b; color: var(--muted); border: 1px solid var(--card-border); }
-    .badge.ok { background: rgba(34, 197, 94, 0.15); color: var(--success); border-color: rgba(34, 197, 94, 0.35); }
-    .badge.err { background: rgba(239, 68, 68, 0.15); color: var(--danger); border-color: rgba(239, 68, 68, 0.35); }
-    .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .card-title { font-size: 1rem; font-weight: 600; }
-    label { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom: 4px; }
-    input { width: 100%; background: #0b111b; border: 1px solid var(--card-border); color: var(--text); padding: 10px 12px; border-radius: 10px; font-size: 0.9rem; outline: none; direction: ltr; text-align: left; }
-    input:focus { border-color: var(--accent); }
-    .row { display: flex; gap: 8px; align-items: center; }
-    .row > input { flex: 1; }
-    button { background: var(--accent); color: #04101c; border: none; padding: 10px 14px; border-radius: 10px; font-weight: 600; font-size: 0.88rem; cursor: pointer; white-space: nowrap; }
-    button:hover { background: var(--accent-hover); }
-    button.secondary { background: #1e293b; color: var(--text); border: 1px solid var(--card-border); }
-    button.danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); padding: 6px 10px; font-size: 0.8rem; }
-    .handles-list { display: flex; flex-wrap: wrap; gap: 8px; }
-    .handle-chip { display: inline-flex; align-items: center; gap: 8px; background: #0f172a; border: 1px solid var(--card-border); padding: 6px 10px; border-radius: 999px; font-size: 0.85rem; direction: ltr; }
-    .handle-chip button { background: transparent; color: var(--danger); padding: 0 4px; font-size: 1rem; line-height: 1; }
-    .alerts-list { display: flex; flex-direction: column; gap: 10px; }
-    .alert-item { background: #0e1522; border: 1px solid var(--card-border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-    .alert-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-    .alert-author { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .alert-name { font-weight: 700; color: var(--text); font-size: 0.95rem; }
-    .alert-handle { color: var(--accent); font-size: 0.82rem; direction: ltr; }
-    .alert-time { color: var(--muted); font-size: 0.75rem; }
-    .alert-text { font-size: 0.9rem; color: #e2e8f0; white-space: pre-wrap; word-break: break-word; }
-    .alert-link { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; text-decoration: none; background: rgba(56, 189, 248, 0.14); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.3); padding: 6px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; }
-    .empty { color: var(--muted); font-size: 0.88rem; text-align: center; padding: 12px 0; }
-    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1e293b; color: var(--text); border: 1px solid var(--card-border); padding: 10px 16px; border-radius: 10px; font-size: 0.85rem; z-index: 999; display: none; max-width: 90%; text-align: center; }
+
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 2px 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1.15rem;
+      color: #030712;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.28);
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lang-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status-pill.ok {
+      background: rgba(16, 185, 129, 0.12);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.3);
+    }
+
+    .status-pill.ok .status-dot {
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+      animation: pulse 2s infinite;
+    }
+
+    .status-pill.err {
+      background: rgba(244, 63, 94, 0.12);
+      color: #fb7185;
+      border-color: rgba(244, 63, 94, 0.3);
+    }
+
+    .status-pill.err .status-dot {
+      background: var(--danger);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* Glass Cards */
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .card-subtitle {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    /* Compact Account Bar (when logged in) */
+    .account-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+    }
+
+    .account-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .account-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+
+    .account-email {
+      font-size: 0.82rem;
+      color: var(--text);
+      font-weight: 600;
+      direction: ltr;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .account-role {
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    /* Stats Row */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .stat-val {
+      font-size: 1.25rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff, var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Inputs & Buttons */
+    label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    input {
+      width: 100%;
+      background: rgba(5, 8, 17, 0.75);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 11px 13px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      outline: none;
+      direction: ltr;
+      text-align: left;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .row > input {
+      flex: 1;
+    }
+
+    button {
+      background: linear-gradient(135deg, var(--accent), #0ea5e9);
+      color: #030712;
+      border: none;
+      padding: 10px 15px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button.secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    button.danger {
+      background: rgba(244, 63, 94, 0.12);
+      color: #fb7185;
+      border: 1px solid rgba(244, 63, 94, 0.28);
+      padding: 8px 11px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    /* Handle Chips */
+    .handles-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .handle-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      padding: 6px 10px 6px 8px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      direction: ltr;
+    }
+
+    .chip-dot {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #030712;
+      font-size: 0.7rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-transform: uppercase;
+    }
+
+    .handle-chip button {
+      background: rgba(244, 63, 94, 0.15);
+      color: #fb7185;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border-radius: 50%;
+      font-size: 0.9rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Tweet Alert Cards */
+    .alerts-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .alert-item {
+      background: rgba(5, 8, 17, 0.58);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.2s;
+    }
+
+    .alert-item:hover {
+      border-color: var(--border-strong);
+    }
+
+    .alert-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .alert-author {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .alert-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(129, 140, 248, 0.25));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      text-transform: uppercase;
+    }
+
+    .alert-name-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .alert-name {
+      font-weight: 700;
+      color: var(--text);
+      font-size: 0.92rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .alert-handle {
+      color: var(--accent);
+      font-size: 0.76rem;
+      direction: ltr;
+      text-align: left;
+    }
+
+    .alert-time {
+      color: var(--muted);
+      font-size: 0.72rem;
+      white-space: nowrap;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .alert-text {
+      font-size: 0.88rem;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.65;
+    }
+
+    .alert-link {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(129, 140, 248, 0.16));
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      padding: 9px 14px;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 0.84rem;
+      text-align: center;
+      padding: 20px 10px;
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      padding: 10px 18px;
+      border-radius: 14px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      z-index: 999;
+      display: none;
+      max-width: 90%;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <header>
-      <h1>⚡ X Project Alert</h1>
-      <span id="connStatus" class="badge">وارد نشده</span>
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">𝕏</div>
+        <div class="brand-text">
+          <h1>X Project Alert</h1>
+          <div class="brand-sub" data-i18n="subtitle">هشدار لحظهای پروژههای کریپتو و X</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="lang-btn" id="langToggle" onclick="toggleLanguage()">EN</button>
+        <div id="connStatus" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="connText" data-i18n="disconnected">وارد نشده</span>
+        </div>
+      </div>
     </header>
 
-    <!-- Firebase Auth -->
-    <section class="card">
+    <!-- Compact Connected Account Bar -->
+    <div id="accountBar" class="account-bar hidden">
+      <div class="account-info">
+        <div class="account-avatar">✓</div>
+        <div style="min-width:0">
+          <div class="account-email" id="signedInEmail"></div>
+          <div class="account-role" data-i18n="firestoreActive">متصل به Firebase Firestore</div>
+        </div>
+      </div>
+      <button class="secondary" onclick="signOut()" data-i18n="signOut">خروج</button>
+    </div>
+
+    <!-- Login Card (shown only when signed out) -->
+    <section id="loginCard" class="card">
       <div class="card-header">
-        <span class="card-title">ورود به حساب (Firebase Auth)</span>
+        <div class="card-title-wrap">
+          <span class="card-title" data-i18n="authTitle">ورود به حساب کاربری</span>
+          <span class="card-subtitle">Firebase Authentication • Firestore</span>
+        </div>
       </div>
       <div>
-        <label for="authEmail">ایمیل</label>
-        <input id="authEmail" type="email" placeholder="you@example.com" />
+        <label for="authEmail" data-i18n="emailLabel">ایمیل (Email)</label>
+        <input id="authEmail" type="email" placeholder="alert@xproject.app" />
       </div>
       <div>
-        <label for="authPassword">رمز عبور</label>
+        <label for="authPassword" data-i18n="passwordLabel">رمز عبور (Password)</label>
         <input id="authPassword" type="password" placeholder="••••••••" />
       </div>
-      <div class="row">
-        <button style="flex:1" onclick="signInAndSync()">ورود و اتصال به Firestore</button>
-      </div>
+      <button style="width:100%" onclick="signInAndSync()" data-i18n="signInBtn">ورود و اتصال • Sign In</button>
     </section>
+
+    <!-- Quick Stats -->
+    <div class="stats-grid">
+      <div class="stat-box">
+        <span class="stat-label" data-i18n="statProjects">پروژههای فعال</span>
+        <span class="stat-val" id="handlesCount">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label" data-i18n="statAlerts">توییتهای ثبتشده</span>
+        <span class="stat-val" id="alertsCount">0</span>
+      </div>
+    </div>
 
     <!-- Tracked X Projects -->
     <section class="card">
       <div class="card-header">
-        <span class="card-title">پروژههای تحت نظر</span>
+        <div class="card-title-wrap">
+          <span class="card-title" data-i18n="projectsTitle">پروژههای تحت نظر</span>
+          <span class="card-subtitle" data-i18n="projectsSub">Tracked X Accounts</span>
+        </div>
       </div>
       <div class="row">
-        <input id="handleInput" type="text" placeholder="@handle یا لینک توییت/پروفایل X" />
-        <button onclick="addHandle()">افزودن</button>
+        <input id="handleInput" type="text" placeholder="@handle or https://x.com/..." />
+        <button onclick="addHandle()" data-i18n="addBtn">افزودن</button>
       </div>
       <div id="handlesList" class="handles-list">
-        <div class="empty">هنوز پروژهای اضافه نشده است.</div>
+        <div class="empty" data-i18n="noProjects">هنوز پروژهای اضافه نشده است.</div>
       </div>
     </section>
 
     <!-- Recent Project Tweets -->
     <section class="card">
       <div class="card-header">
-        <span class="card-title">توییتهای جدید پروژهها</span>
+        <div class="card-title-wrap">
+          <span class="card-title" data-i18n="feedTitle">توییتهای جدید پروژهها</span>
+          <span class="card-subtitle" data-i18n="feedSub">Recent Project Tweets</span>
+        </div>
         <div class="row">
-          <button class="secondary" onclick="fetchAlerts()">بروزرسانی</button>
-          <button class="danger" onclick="clearAlerts()">پاک کردن</button>
+          <button class="secondary" onclick="fetchAlerts()" data-i18n="refreshBtn">بروزرسانی</button>
+          <button class="danger" onclick="clearAlerts()" data-i18n="clearBtn">پاک کردن</button>
         </div>
       </div>
       <div id="alertsList" class="alerts-list">
-        <div class="empty">توییتی ثبت نشده است.</div>
+        <div class="empty" data-i18n="noAlerts">توییتی ثبت نشده است.</div>
       </div>
     </section>
   </div>
@@ -121,22 +638,141 @@
     const FIREBASE_API_KEY = 'AIzaSyBK29AxpznGuFofvd6rqSiOFdXX_HHD-U8';
     const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
 
+    const I18N = {
+      fa: {
+        subtitle: 'هشدار لحظهای پروژههای X',
+        disconnected: 'وارد نشده',
+        connected: 'متصل',
+        authError: 'خطا',
+        needLogin: 'نیاز به ورود',
+        firestoreActive: 'متصل به Firebase Firestore',
+        signOut: 'خروج',
+        authTitle: 'ورود به حساب کاربری',
+        emailLabel: 'ایمیل (Email)',
+        passwordLabel: 'رمز عبور (Password)',
+        signInBtn: 'ورود و اتصال • Sign In',
+        statProjects: 'پروژههای فعال',
+        statAlerts: 'توییتهای ثبتشده',
+        projectsTitle: 'پروژههای تحت نظر',
+        projectsSub: 'Tracked X Accounts',
+        addBtn: 'افزودن',
+        noProjects: 'هنوز پروژهای اضافه نشده است.',
+        feedTitle: 'توییتهای جدید پروژهها',
+        feedSub: 'Recent Project Tweets',
+        refreshBtn: 'بروزرسانی',
+        clearBtn: 'پاک کردن',
+        noAlerts: 'توییتی ثبت نشده است.',
+        viewTweet: 'مشاهده توییت در 𝕏 ↗',
+        loginSuccess: 'ورود موفق! به Firestore متصل شد.',
+        enterCreds: 'ایمیل و رمز عبور را وارد کنید.',
+        invalidHandle: 'آیدی یا لینک X معتبر نیست.',
+        addedMsg: (h) => `@${h} اضافه شد.`,
+        removedMsg: (h) => `@${h} حذف شد.`,
+        clearedMsg: 'تاریخچه پاک شد.',
+      },
+      en: {
+        subtitle: 'Real-time X Project Tracker',
+        disconnected: 'Signed Out',
+        connected: 'Live',
+        authError: 'Error',
+        needLogin: 'Sign In',
+        firestoreActive: 'Connected to Firebase Firestore',
+        signOut: 'Sign Out',
+        authTitle: 'Account Sign In',
+        emailLabel: 'Email',
+        passwordLabel: 'Password',
+        signInBtn: 'Sign In & Connect',
+        statProjects: 'Tracked Projects',
+        statAlerts: 'Saved Alerts',
+        projectsTitle: 'Tracked X Accounts',
+        projectsSub: 'Add @handle or x.com link',
+        addBtn: 'Add',
+        noProjects: 'No projects added yet.',
+        feedTitle: 'Recent Project Tweets',
+        feedSub: 'Live Firestore Feed',
+        refreshBtn: 'Refresh',
+        clearBtn: 'Clear',
+        noAlerts: 'No tweets recorded yet.',
+        viewTweet: 'View Tweet on 𝕏 ↗',
+        loginSuccess: 'Signed in & connected to Firestore.',
+        enterCreds: 'Please enter email and password.',
+        invalidHandle: 'Invalid X handle or URL.',
+        addedMsg: (h) => `Added @${h}`,
+        removedMsg: (h) => `Removed @${h}`,
+        clearedMsg: 'Alert history cleared.',
+      },
+    };
+
+    let currentLang = localStorage.getItem('xalert_lang') || 'fa';
     let idToken = localStorage.getItem('xalert_id_token') || '';
     let refreshToken = localStorage.getItem('xalert_refresh_token') || '';
     let currentFcmToken = localStorage.getItem('xalert_fcm_token') || '';
+    let isConnected = false;
+
+    function t(key) {
+      return I18N[currentLang][key] || key;
+    }
+
+    function applyLanguage() {
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = currentLang === 'fa' ? 'rtl' : 'ltr';
+      document.getElementById('langToggle').textContent = currentLang === 'fa' ? 'EN' : 'فارسی';
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (I18N[currentLang][key]) {
+          el.textContent = I18N[currentLang][key];
+        }
+      });
+      setConnBadge(isConnected ? true : null, isConnected ? t('connected') : t('disconnected'));
+    }
+
+    function toggleLanguage() {
+      currentLang = currentLang === 'fa' ? 'en' : 'fa';
+      localStorage.setItem('xalert_lang', currentLang);
+      applyLanguage();
+      if (isConnected) {
+        fetchHandles();
+        fetchAlerts();
+      }
+    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.style.display = 'block';
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3500);
+      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
     }
 
     function setConnBadge(ok, text) {
       const badge = document.getElementById('connStatus');
-      badge.textContent = text;
-      badge.className = 'badge ' + (ok === true ? 'ok' : ok === false ? 'err' : '');
+      const txt = document.getElementById('connText');
+      txt.textContent = text;
+      badge.className = 'status-pill ' + (ok === true ? 'ok' : ok === false ? 'err' : '');
+    }
+
+    function updateAuthUI(signedIn, email = '') {
+      isConnected = signedIn;
+      const loginCard = document.getElementById('loginCard');
+      const accountBar = document.getElementById('accountBar');
+      if (signedIn) {
+        loginCard.classList.add('hidden');
+        accountBar.classList.remove('hidden');
+        document.getElementById('signedInEmail').textContent = email || localStorage.getItem('xalert_email') || 'Authenticated';
+        setConnBadge(true, t('connected'));
+      } else {
+        loginCard.classList.remove('hidden');
+        accountBar.classList.add('hidden');
+        setConnBadge(null, t('disconnected'));
+      }
+    }
+
+    function signOut() {
+      idToken = '';
+      refreshToken = '';
+      localStorage.removeItem('xalert_id_token');
+      localStorage.removeItem('xalert_refresh_token');
+      updateAuthUI(false);
     }
 
     function normalizeHandle(input) {
@@ -148,7 +784,6 @@
       return /^[a-z0-9_]{1,15}$/.test(val) ? val : '';
     }
 
-    // Firestore REST JSON converters
     function fromFirestoreValue(v) {
       if (!v) return null;
       if ('stringValue' in v) return v.stringValue;
@@ -181,14 +816,14 @@
     }
 
     async function refreshIdToken() {
-      if (!refreshToken) throw new Error('نیاز به ورود مجدد');
+      if (!refreshToken) throw new Error('Session expired');
       const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`,
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || 'خطا در تمدید نشست');
+      if (!res.ok) throw new Error(data.error?.message || 'Refresh failed');
       idToken = data.id_token;
       refreshToken = data.refresh_token;
       localStorage.setItem('xalert_id_token', idToken);
@@ -196,7 +831,7 @@
     }
 
     async function fsFetch(path, options = {}, retried = false) {
-      if (!idToken) throw new Error('ابتدا وارد حساب خود شوید');
+      if (!idToken) throw new Error(t('needLogin'));
       const res = await fetch(`${FIRESTORE_BASE}${path}`, {
         ...options,
         headers: {
@@ -211,7 +846,7 @@
       }
       if (res.status === 404) return null;
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error?.message || `خطای Firestore (${res.status})`);
+      if (!res.ok) throw new Error(data.error?.message || `Firestore error (${res.status})`);
       return data;
     }
 
@@ -236,7 +871,7 @@
       const email = document.getElementById('authEmail').value.trim();
       const password = document.getElementById('authPassword').value;
       if (!email || !password) {
-        showToast('ایمیل و رمز عبور را وارد کنید.');
+        showToast(t('enterCreds'));
         return;
       }
       try {
@@ -246,7 +881,7 @@
           body: JSON.stringify({ email, password, returnSecureToken: true }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error?.message || 'ورود ناموفق بود');
+        if (!res.ok) throw new Error(data.error?.message || 'Sign-in failed');
 
         idToken = data.idToken;
         refreshToken = data.refreshToken;
@@ -254,12 +889,12 @@
         localStorage.setItem('xalert_refresh_token', refreshToken);
         localStorage.setItem('xalert_email', email);
 
-        setConnBadge(true, 'متصل');
+        updateAuthUI(true, email);
         await registerFcmToken(currentFcmToken);
         await Promise.all([fetchHandles(), fetchAlerts()]);
-        showToast('ورود موفق! به Firestore متصل شد.');
+        showToast(t('loginSuccess'));
       } catch (err) {
-        setConnBadge(false, 'خطا');
+        setConnBadge(false, t('authError'));
         showToast(err.message);
       }
     }
@@ -279,9 +914,7 @@
             seenTweetIds: state.seenTweetIds || {},
           });
         }
-      } catch (e) {
-        console.warn('FCM token save deferred:', e.message);
-      }
+      } catch (e) {}
     }
 
     async function initPushNotifications() {
@@ -292,7 +925,7 @@
         await PushNotifications.createChannel({
           id: 'x_alerts',
           name: 'X Project Alerts',
-          description: 'هشدار توییتهای جدید پروژهها',
+          description: 'X Project Tweet Alerts',
           importance: 5,
           visibility: 1,
           vibration: true,
@@ -332,16 +965,18 @@
       try {
         const state = await getDocData('/config/state');
         const handles = Array.isArray(state.handles) ? state.handles : [];
+        document.getElementById('handlesCount').textContent = handles.length;
         const list = document.getElementById('handlesList');
         if (handles.length === 0) {
-          list.innerHTML = '<div class="empty">هنوز پروژهای اضافه نشده است.</div>';
+          list.innerHTML = `<div class="empty" style="width:100%">${t('noProjects')}</div>`;
           return;
         }
         list.innerHTML = handles
           .map((h) => `
             <div class="handle-chip">
+              <span class="chip-dot">${escapeHtml(h.charAt(0))}</span>
               <span>@${escapeHtml(h)}</span>
-              <button title="حذف" onclick="removeHandle('${escapeHtml(h)}')">×</button>
+              <button title="Remove" onclick="removeHandle('${escapeHtml(h)}')">×</button>
             </div>`)
           .join('');
       } catch (err) {
@@ -353,7 +988,7 @@
       const input = document.getElementById('handleInput');
       const handle = normalizeHandle(input.value);
       if (!handle) {
-        showToast('آیدی یا لینک X معتبر نیست.');
+        showToast(t('invalidHandle'));
         return;
       }
       try {
@@ -369,7 +1004,7 @@
         }
         input.value = '';
         await fetchHandles();
-        showToast(`@${handle} اضافه شد.`);
+        showToast(t('addedMsg')(handle));
       } catch (err) {
         showToast(err.message);
       }
@@ -387,7 +1022,7 @@
           seenTweetIds,
         });
         await fetchHandles();
-        showToast(`@${handle} حذف شد.`);
+        showToast(t('removedMsg')(handle));
       } catch (err) {
         showToast(err.message);
       }
@@ -397,30 +1032,36 @@
       try {
         const data = await getDocData('/config/alerts');
         const alerts = Array.isArray(data.items) ? data.items : [];
+        document.getElementById('alertsCount').textContent = alerts.length;
         const list = document.getElementById('alertsList');
         if (alerts.length === 0) {
-          list.innerHTML = '<div class="empty">توییتی ثبت نشده است.</div>';
+          list.innerHTML = `<div class="empty">${t('noAlerts')}</div>`;
           return;
         }
+        const locale = currentLang === 'fa' ? 'fa-IR' : 'en-US';
         list.innerHTML = alerts
           .map((a) => {
             const dateStr = a.timestamp
-              ? new Date(a.timestamp).toLocaleString('fa-IR', {
+              ? new Date(a.timestamp).toLocaleString(locale, {
                   month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
                 })
               : '';
+            const initial = (a.name || a.handle || 'X').trim().charAt(0);
             return `
               <div class="alert-item">
-                <div class="alert-meta">
+                <div class="alert-top">
                   <div class="alert-author">
-                    <span class="alert-name">${escapeHtml(a.name)}</span>
-                    <span class="alert-handle">@${escapeHtml(a.handle)}</span>
+                    <div class="alert-avatar">${escapeHtml(initial)}</div>
+                    <div class="alert-name-wrap">
+                      <span class="alert-name">${escapeHtml(a.name)}</span>
+                      <span class="alert-handle">@${escapeHtml(a.handle)}</span>
+                    </div>
                   </div>
                   <span class="alert-time">${escapeHtml(dateStr)}</span>
                 </div>
                 <div class="alert-text">${escapeHtml(a.text)}</div>
                 <a class="alert-link" href="${escapeHtml(a.url)}" target="_blank" rel="noopener noreferrer">
-                  مشاهده توییت در X ↗
+                  ${t('viewTweet')}
                 </a>
               </div>`;
           })
@@ -434,7 +1075,7 @@
       try {
         await setDocData('/config/alerts', { items: [] });
         await fetchAlerts();
-        showToast('تاریخچه پاک شد.');
+        showToast(t('clearedMsg'));
       } catch (err) {
         showToast(err.message);
       }
@@ -442,15 +1083,16 @@
 
     window.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('authEmail').value = localStorage.getItem('xalert_email') || '';
+      applyLanguage();
       initPushNotifications();
       if (refreshToken) {
         try {
           await refreshIdToken();
-          setConnBadge(true, 'متصل');
+          updateAuthUI(true);
           await registerFcmToken(currentFcmToken);
           await Promise.all([fetchHandles(), fetchAlerts()]);
         } catch (e) {
-          setConnBadge(false, 'نیاز به ورود');
+          updateAuthUI(false);
         }
       }
     });
