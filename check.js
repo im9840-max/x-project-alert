@@ -83,6 +83,7 @@ async function fetchFromRssFallback(handle) {
   const mirrors = [
     `https://xcancel.com/${encodeURIComponent(handle)}/rss`,
     `https://nitter.poast.org/${encodeURIComponent(handle)}/rss`,
+    `https://nitter.privacydev.net/${encodeURIComponent(handle)}/rss`,
   ];
 
   for (const rssUrl of mirrors) {
@@ -92,7 +93,7 @@ async function fetchFromRssFallback(handle) {
       const res = await fetch(rssUrl, {
         signal: controller.signal,
         headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; XProjectAlert/1.0)',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
           Accept: 'application/rss+xml, application/xml, text/xml',
         },
       });
@@ -127,15 +128,69 @@ async function fetchFromRssFallback(handle) {
       clearTimeout(timeout);
     }
   }
-  throw new Error(`All sources failed/rate-limited for @${handle}`);
+  throw new Error(`RSS mirrors failed for @${handle}`);
+}
+
+async function fetchFromJina(handle) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const res = await fetch(`https://r.jina.ai/https://x.com/${encodeURIComponent(handle)}`, {
+      signal: controller.signal,
+      headers: {
+        Accept: 'text/plain',
+      },
+    });
+    if (!res.ok) throw new Error(`Jina HTTP ${res.status}`);
+    const md = await res.text();
+    const titleMatch = md.match(/^Title:\s*(.+?)\s*\(@/m);
+    const name = titleMatch ? titleMatch[1].trim() : handle;
+
+    const statusRegex = new RegExp(`https:\\/\\/(?:x|twitter)\\.com\\/${handle}\\/status\\/(\\d+)`, 'gi');
+    const seen = new Set();
+    const tweets = [];
+    let match;
+    while ((match = statusRegex.exec(md)) !== null) {
+      const id = match[1];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const start = Math.max(0, match.index - 300);
+      const snippet = md
+        .slice(start, match.index)
+        .replace(/\[.*?\]\(.*?\)/g, '')
+        .replace(/[#*_`>]/g, '')
+        .trim()
+        .split('\n')
+        .filter((l) => l.trim().length > 8)
+        .slice(-2)
+        .join(' ')
+        .slice(0, 220);
+      tweets.push({
+        id,
+        name,
+        handle,
+        text: snippet || `New post from @${handle}`,
+        url: `https://x.com/${handle}/status/${id}`,
+        timestamp: new Date().toISOString(),
+      });
+      if (tweets.length >= 10) break;
+    }
+    if (tweets.length === 0) throw new Error(`No tweets parsed from Jina for @${handle}`);
+    return tweets;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function fetchHandleTweets(handle) {
   try {
     return await fetchFromSyndication(handle);
   } catch (err) {
-    console.warn(`Syndication failed for @${handle} (${err.message}), trying RSS fallback...`);
-    return await fetchFromRssFallback(handle);
+    try {
+      return await fetchFromRssFallback(handle);
+    } catch (_) {
+      return await fetchFromJina(handle);
+    }
   }
 }
 
