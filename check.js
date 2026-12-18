@@ -18,7 +18,7 @@ const ALERTS_DOC = db.collection('config').doc('alerts');
 const MAX_ALERTS = 50;
 const MAX_SEEN_PER_HANDLE = 100;
 
-async function fetchHandleTweets(handle) {
+async function fetchFromSyndication(handle) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
 
@@ -65,6 +65,77 @@ async function fetchHandleTweets(handle) {
     return tweets;
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+function decodeXml(str) {
+  return String(str || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .trim();
+}
+
+async function fetchFromRssFallback(handle) {
+  const mirrors = [
+    `https://xcancel.com/${encodeURIComponent(handle)}/rss`,
+    `https://nitter.poast.org/${encodeURIComponent(handle)}/rss`,
+  ];
+
+  for (const rssUrl of mirrors) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch(rssUrl, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; XProjectAlert/1.0)',
+          Accept: 'application/rss+xml, application/xml, text/xml',
+        },
+      });
+      if (!res.ok) continue;
+      const xml = await res.text();
+      if (!xml.includes('<item>')) continue;
+
+      const channelTitleMatch = xml.match(/<channel>[\s\S]*?<title>([\s\S]*?)<\/title>/);
+      const rawName = channelTitleMatch ? decodeXml(channelTitleMatch[1]) : handle;
+      const name = rawName.replace(/\s*\/.*$/, '').trim() || handle;
+
+      const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)];
+      const tweets = [];
+      for (const m of items.slice(0, 15)) {
+        const block = m[1];
+        const linkMatch = block.match(/<link>([\s\S]*?)<\/link>/);
+        const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/);
+        const pubMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
+        const link = linkMatch ? decodeXml(linkMatch[1]) : '';
+        const idMatch = link.match(/status\/(\d+)/);
+        if (!idMatch) continue;
+        const id = idMatch[1];
+        const text = titleMatch ? decodeXml(titleMatch[1]) : '';
+        const url = `https://x.com/${handle}/status/${id}`;
+        const timestamp = pubMatch ? new Date(decodeXml(pubMatch[1])).toISOString() : new Date().toISOString();
+        tweets.push({ id, name, handle, text, url, timestamp });
+      }
+      if (tweets.length > 0) return tweets;
+    } catch (_) {
+      // try next mirror
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  throw new Error(`All sources failed/rate-limited for @${handle}`);
+}
+
+async function fetchHandleTweets(handle) {
+  try {
+    return await fetchFromSyndication(handle);
+  } catch (err) {
+    console.warn(`Syndication failed for @${handle} (${err.message}), trying RSS fallback...`);
+    return await fetchFromRssFallback(handle);
   }
 }
 
@@ -158,7 +229,8 @@ async function run() {
   }
 
   if (state.handles.length > 0) {
-    const BATCH_SIZE = 10;
+    console.log(`Checking ${state.handles.length} handles (registered FCM tokens: ${state.tokens.length})...`);
+    const BATCH_SIZE = 2;
     const results = [];
 
     for (let i = 0; i < state.handles.length; i += BATCH_SIZE) {
@@ -176,7 +248,7 @@ async function run() {
       );
       results.push(...batchResults);
       if (i + BATCH_SIZE < state.handles.length) {
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await new Promise((resolve) => setTimeout(resolve, 1500));
       }
     }
 
