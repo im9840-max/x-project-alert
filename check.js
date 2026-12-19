@@ -17,6 +17,35 @@ const STATE_DOC = db.collection('config').doc('state');
 const ALERTS_DOC = db.collection('config').doc('alerts');
 const MAX_ALERTS = 50;
 const MAX_SEEN_PER_HANDLE = 100;
+const MAX_TWEET_AGE_MS = 2 * 60 * 60 * 1000; // Ignore tweets older than 2 hours when alerting
+const TWITTER_EPOCH_MS = 1288834974657n;
+
+function toBigIntSafe(id) {
+  try {
+    return /^\d+$/.test(String(id)) ? BigInt(id) : 0n;
+  } catch {
+    return 0n;
+  }
+}
+
+function snowflakeToIso(id) {
+  const bid = toBigIntSafe(id);
+  if (bid <= 0n) return new Date().toISOString();
+  const ms = Number((bid >> 22n) + TWITTER_EPOCH_MS);
+  if (!Number.isFinite(ms) || ms < 1288834974657 || ms > Date.now() + 86400000) {
+    return new Date().toISOString();
+  }
+  return new Date(ms).toISOString();
+}
+
+function getMaxSnowflake(ids) {
+  let max = 0n;
+  for (const id of ids) {
+    const bid = toBigIntSafe(id);
+    if (bid > max) max = bid;
+  }
+  return max;
+}
 
 async function fetchFromSyndication(handle) {
   const controller = new AbortController();
@@ -171,7 +200,7 @@ async function fetchFromJina(handle) {
         handle,
         text: snippet || `New post from @${handle}`,
         url: `https://x.com/${handle}/status/${id}`,
-        timestamp: new Date().toISOString(),
+        timestamp: snowflakeToIso(id),
       });
       if (tweets.length >= 10) break;
     }
@@ -314,20 +343,46 @@ async function run() {
 
       const existingSeen = state.seenTweetIds[handle];
       if (!Array.isArray(existingSeen)) {
-        // First check for this handle: seed seenTweetIds without spamming old tweets
-        state.seenTweetIds[handle] = tweets.map((t) => t.id).slice(0, MAX_SEEN_PER_HANDLE);
+        // First check for this handle: seed seenTweetIds sorted newest-first without spamming old tweets
+        const sortedIds = [...new Set(tweets.map((t) => t.id))]
+          .sort((a, b) => (toBigIntSafe(b) > toBigIntSafe(a) ? 1 : toBigIntSafe(b) < toBigIntSafe(a) ? -1 : 0))
+          .slice(0, MAX_SEEN_PER_HANDLE);
+        state.seenTweetIds[handle] = sortedIds;
         stateChanged = true;
-        console.log(`Seeded @${handle} with ${state.seenTweetIds[handle].length} tweet IDs.`);
+        console.log(`Seeded @${handle} with ${sortedIds.length} tweet IDs.`);
         continue;
       }
 
-      const unseen = tweets.filter((tw) => !existingSeen.includes(tw.id)).reverse();
-      if (unseen.length === 0) continue;
+      const maxSeenId = getMaxSnowflake(existingSeen);
+      const nowMs = Date.now();
+      const seenSet = new Set(existingSeen);
+      const toAlert = [];
+      let addedToSeen = false;
 
-      for (const tw of unseen) {
-        existingSeen.unshift(tw.id);
+      for (const tw of tweets) {
+        if (seenSet.has(tw.id)) continue;
+        seenSet.add(tw.id);
+        addedToSeen = true;
+
+        const twBid = toBigIntSafe(tw.id);
+        const twTimeMs = tw.timestamp ? new Date(tw.timestamp).getTime() : 0;
+        const isStrictlyNewer = maxSeenId === 0n ? true : twBid > maxSeenId;
+        const isFresh = twTimeMs > 0 && nowMs - twTimeMs <= MAX_TWEET_AGE_MS;
+
+        if (isStrictlyNewer && isFresh) {
+          toAlert.push(tw);
+        } else {
+          console.log(`Skipped old/historical tweet from @${handle} (${tw.id}, ${tw.timestamp})`);
+        }
+      }
+
+      if (!addedToSeen && toAlert.length === 0) continue;
+
+      // Sort oldest-to-newest so the newest alert ends up at index 0
+      toAlert.sort((a, b) => (toBigIntSafe(a.id) > toBigIntSafe(b.id) ? 1 : toBigIntSafe(a.id) < toBigIntSafe(b.id) ? -1 : 0));
+
+      for (const tw of toAlert) {
         alerts.unshift(tw);
-        stateChanged = true;
         alertsChanged = true;
 
         const snippet = tw.text.length > 140 ? `${tw.text.slice(0, 137)}...` : tw.text;
@@ -343,7 +398,10 @@ async function run() {
         for (const bad of pushRes.invalidTokens) invalidTokensSet.add(bad);
       }
 
-      state.seenTweetIds[handle] = existingSeen.slice(0, MAX_SEEN_PER_HANDLE);
+      state.seenTweetIds[handle] = [...seenSet]
+        .sort((a, b) => (toBigIntSafe(b) > toBigIntSafe(a) ? 1 : toBigIntSafe(b) < toBigIntSafe(a) ? -1 : 0))
+        .slice(0, MAX_SEEN_PER_HANDLE);
+      stateChanged = true;
     }
   } else {
     console.log('No handles configured in config/state.');
