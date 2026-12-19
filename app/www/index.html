@@ -527,6 +527,8 @@
       white-space: pre-wrap;
       word-break: break-word;
       line-height: 1.65;
+      unicode-bidi: plaintext;
+      text-align: start;
     }
 
     .alert-link {
@@ -1162,7 +1164,7 @@
                   </div>
                   <span class="alert-time">${escapeHtml(dateStr)}</span>
                 </div>
-                <div class="alert-text">${escapeHtml(a.text)}</div>
+                <div class="alert-text" dir="auto">${escapeHtml(a.text)}</div>
                 <a class="alert-link" href="${escapeHtml(a.url)}" target="_blank" rel="noopener noreferrer">
                   ${t('viewTweet')}
                 </a>
